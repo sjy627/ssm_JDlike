@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.leizhang.dao.OrderMapper">
+
+	<!-- 插入订单 -->
+	<insert id="insertOrder" parameterType="cn.leizhang.domain.Order" useGeneratedKeys="true" keyProperty="orderid">
+		INSERT INTO orders
+			(userid, order_no, total_amount, status, create_time, shipping_address, receiver_name, receiver_phone)
+		VALUES
+			(#{userid}, #{orderNo}, #{totalAmount}, #{status}, NOW(), #{shippingAddress}, #{receiverName}, #{receiverPhone})
+	</insert>
+
+	<!-- 更新订单状态 -->
+	<update id="updateOrderStatus" parameterType="cn.leizhang.domain.Order">
+		UPDATE orders
+		SET status = #{status}
+		<if test="payTime != null">
+			, pay_time = #{payTime}
+		</if>
+		WHERE orderid = #{orderid}
+	</update>
+
+	<!-- 根据ID查询订单 -->
+	<select id="selectOrderById" parameterType="Long" resultType="cn.leizhang.domain.Order">
+		SELECT
+			o.orderid,
+			o.userid,
+			o.order_no as orderNo,
+			o.total_amount as totalAmount,
+			o.status,
+			o.create_time as createTime,
+			o.pay_time as payTime,
+			o.shipping_address as shippingAddress,
+			o.receiver_name as receiverName,
+			o.receiver_phone as receiverPhone,
+			u.username
+		FROM orders o
+		LEFT JOIN users u ON o.userid = u.userid
+		WHERE o.orderid = #{orderid}
+	</select>
+
+	<!-- 根据订单号查询订单 -->
+	<select id="selectOrderByOrderNo" parameterType="String" resultType="cn.leizhang.domain.Order">
+		SELECT
+			o.orderid,
+			o.userid,
+			o.order_no as orderNo,
+			o.total_amount as totalAmount,
+			o.status,
+			o.create_time as createTime,
+			o.pay_time as payTime,
+			o.shipping_address as shippingAddress,
+			o.receiver_name as receiverName,
+			o.receiver_phone as receiverPhone,
+			u.username
+		FROM orders o
+		LEFT JOIN users u ON o.userid = u.userid
+		WHERE o.order_no = #{orderNo}
+	</select>
+
+	<!-- 根据用户ID查询订单 -->
+	<select id="selectOrdersByUserId" parameterType="Long" resultType="cn.leizhang.domain.Order">
+		SELECT
+			o.orderid,
+			o.userid,
+			o.order_no as orderNo,
+			o.total_amount as totalAmount,
+			o.status,
+			o.create_time as createTime,
+			o.pay_time as payTime,
+			o.shipping_address as shippingAddress,
+			o.receiver_name as receiverName,
+			o.receiver_phone as receiverPhone
+		FROM orders o
+		WHERE o.userid = #{userid}
+		ORDER BY o.create_time DESC
+	</select>
+
+	<!-- 查询所有订单（管理员用） -->
+	<select id="selectAllOrders" parameterType="java.util.HashMap" resultType="cn.leizhang.domain.Order">
+		SELECT
+			o.orderid,
+			o.userid,
+			o.order_no as orderNo,
+			o.total_amount as totalAmount,
+			o.status,
+			o.create_time as createTime,
+			o.pay_time as payTime,
+			o.shipping_address as shippingAddress,
+			o.receiver_name as receiverName,
+			o.receiver_phone as receiverPhone,
+			u.username
+		FROM orders o
+		LEFT JOIN users u ON o.userid = u.userid
+		WHERE 1=1
+		<if test="status != null and status != ''">
+			AND o.status = #{status}
+		</if>
+		<if test="startDate != null">
+			AND DATE(o.create_time) &gt;= #{startDate}
+		</if>
+		<if test="endDate != null">
+			AND DATE(o.create_time) &lt;= #{endDate}
+		</if>
+		ORDER BY o.create_time DESC
+	</select>
+
+	<!-- 插入订单详情 -->
+	<insert id="insertOrderDetail" parameterType="cn.leizhang.domain.OrderDetail">
+		INSERT INTO order_detail
+			(orderid, goodsid, goodsname, goodsprice, quantity, subtotal)
+		VALUES
+			(#{orderid}, #{goodsid}, #{goodsname}, #{goodsprice}, #{quantity}, #{subtotal})
+	</insert>
+
+	<!-- 根据订单ID查询订单详情 -->
+	<select id="selectOrderDetailsByOrderId" parameterType="Long" resultType="cn.leizhang.domain.OrderDetail">
+		SELECT
+			d.detailid,
+			d.orderid,
+			d.goodsid,
+			d.goodsname,
+			d.goodsprice,
+			d.quantity,
+			d.subtotal
+		FROM order_detail d
+		WHERE d.orderid = #{orderid}
+	</select>
+
+	<!-- 生成订单号 -->
+	<select id="generateOrderNo" resultType="String">
+		SELECT CONCAT('ORD', DATE_FORMAT(NOW(), '%Y%m%d'), LPAD(FLOOR(RAND() * 1000000), 6, '0'))
+	</select>
+
+</mapper>

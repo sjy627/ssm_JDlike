@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.leizhang.dao.GoodsMapper"> 
+	<select id="selectGoodsByID"  parameterType="String" resultType="cn.leizhang.domain.Goods">
+		select * from goods where goodsid=#{goodsid}
+	
+	</select>
+	
+	<select id="selectCountGoods"   resultType="int">
+		select count(*) from goods 
+	</select>
+	
+	<select id="selectNewGoods"   resultType="cn.leizhang.domain.Goods" >
+		select * from goods where goodsid in (select goodsid from newgoods)
+	
+	</select>
+	<select id="selectPromotionGoods"  resultType="cn.leizhang.domain.Goods">
+		select * from goods where goodsid in (select goodsid from promotiongoods)
+	
+	
+	</select>
+	<select id="selectSpecialGoods"  resultType="cn.leizhang.domain.Goods">
+		select * from goods where goodsid in (select goodsid from specialgoods)
+	
+	
+	</select>
+	<select id="selectGoodsByPageNumber"  parameterType="int" resultType="cn.leizhang.domain.Goods">
+		select * from goods limit #{num},3
+	
+	</select>
+	
+	<!-- 查询商品库存 -->
+	<select id="selectStockByGoodsId" parameterType="String" resultType="int">
+		select num from goods where goodsid = #{goodsid}
+	</select>
+	
+	<!-- 扣减商品库存（使用乐观锁防止超卖） -->
+	<update id="deductStock">
+		UPDATE goods 
+		SET num = num - #{quantity} 
+		WHERE goodsid = #{goodsId} AND num >= #{quantity}
+	</update>
+	
+	<!-- 恢复商品库存 -->
+	<update id="restoreStock">
+		UPDATE goods 
+		SET num = num + #{quantity} 
+		WHERE goodsid = #{goodsId}
+	</update>
+	
+</mapper>

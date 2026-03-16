@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.leizhang.dao.GoodsMapper">
+	<select id="selectGoodsByID"  parameterType="String" resultType="cn.leizhang.domain.Goods">
+		select * from goods where goodsid=#{goodsid}
+	</select>
+
+	<select id="selectCountGoods"   resultType="int">
+		select count(*) from goods
+	</select>
+
+	<select id="selectNewGoods"   resultType="cn.leizhang.domain.Goods" >
+		select * from goods where goodsid in (select goodsid from newgoods)
+	</select>
+	<select id="selectPromotionGoods"  resultType="cn.leizhang.domain.Goods">
+		select * from goods where goodsid in (select goodsid from promotiongoods)
+	</select>
+	<select id="selectSpecialGoods"  resultType="cn.leizhang.domain.Goods">
+		select * from goods where goodsid in (select goodsid from specialgoods)
+	</select>
+	<select id="selectGoodsByPageNumber"  parameterType="int" resultType="cn.leizhang.domain.Goods">
+		select * from goods limit #{num},3
+	</select>
+
+	<!-- 查询所有商品（包含库存信息） -->
+	<select id="selectAllGoods" resultType="cn.leizhang.domain.Goods">
+		SELECT
+			goodsid,
+			goodsname,
+			breifintroduction,
+			detailintroduction,
+			goodsprice,
+			photo,
+			category as categroy,
+			stock,
+			stock_warning_threshold as stockWarningThreshold
+		FROM goods
+		ORDER BY goodsid
+	</select>
+
+	<!-- 更新商品库存 -->
+	<update id="updateGoodsStock" parameterType="cn.leizhang.domain.Goods">
+		UPDATE goods
+		SET stock = #{stock}
+		WHERE goodsid = #{goodsid}
+	</update>
+
+	<!-- 更新库存预警阈值 -->
+	<update id="updateGoodsStockWarning" parameterType="cn.leizhang.domain.Goods">
+		UPDATE goods
+		SET stock_warning_threshold = #{stockWarningThreshold}
+		WHERE goodsid = #{goodsid}
+	</update>
+
+	<!-- 查询库存不足的商品 -->
+	<select id="selectLowStockGoods" resultType="cn.leizhang.domain.Goods">
+		SELECT
+			goodsid,
+			goodsname,
+			breifintroduction,
+			detailintroduction,
+			goodsprice,
+			photo,
+			category as categroy,
+			stock,
+			stock_warning_threshold as stockWarningThreshold
+		FROM goods
+		WHERE stock &lt;= stock_warning_threshold
+		ORDER BY stock ASC
+	</select>
+
+	<!-- 扣减库存 -->
+	<update id="reduceStock" parameterType="java.util.HashMap">
+		UPDATE goods
+		SET stock = stock - #{quantity}
+		WHERE goodsid = #{goodsid} AND stock &gt;= #{quantity}
+	</update>
+
+	<!-- 插入库存变动日志 -->
+	<insert id="insertStockLog" parameterType="cn.leizhang.domain.StockLog">
+		INSERT INTO stock_log
+			(goodsid, change_type, change_quantity, before_stock, after_stock, order_no, operator, remark, create_time)
+		VALUES
+			(#{goodsid}, #{changeType}, #{changeQuantity}, #{beforeStock}, #{afterStock}, #{orderNo}, #{operator}, #{remark}, NOW())
+	</insert>
+
+	<!-- 查询商品库存日志 -->
+	<select id="selectStockLogByGoodsId" parameterType="Long" resultType="cn.leizhang.domain.StockLog">
+		SELECT
+			l.logid,
+			l.goodsid,
+			l.change_type as changeType,
+			l.change_quantity as changeQuantity,
+			l.before_stock as beforeStock,
+			l.after_stock as afterStock,
+			l.order_no as orderNo,
+			l.operator,
+			l.remark,
+			l.create_time as createTime,
+			g.goodsname
+		FROM stock_log l
+		LEFT JOIN goods g ON l.goodsid = g.goodsid
+		WHERE l.goodsid = #{goodsid}
+		ORDER BY l.create_time DESC
+	</select>
+
+	<!-- 日销售统计 -->
+	<select id="selectDailySales" parameterType="java.util.HashMap" resultType="cn.leizhang.domain.SalesStatistics">
+		SELECT
+			DATE(o.create_time) as saleDate,
+			COUNT(DISTINCT o.orderid) as orderCount,
+			IFNULL(SUM(o.total_amount), 0) as totalSales,
+			IFNULL(SUM(od.quantity), 0) as totalQuantity
+		FROM orders o
+		LEFT JOIN order_detail od ON o.orderid = od.orderid
+		WHERE o.status != 'cancelled'
+		<if test="startDate != null">
+			AND DATE(o.create_time) &gt;= #{startDate}
+		</if>
+		<if test="endDate != null">
+			AND DATE(o.create_time) &lt;= #{endDate}
+		</if>
+		GROUP BY DATE(o.create_time)
+		ORDER BY saleDate DESC
+	</select>
+
+	<!-- 周销售统计 -->
+	<select id="selectWeeklySales" parameterType="java.util.HashMap" resultType="cn.leizhang.domain.SalesStatistics">
+		SELECT
+			CONCAT(YEAR(o.create_time), '年第', WEEK(o.create_time), '周') as periodLabel,
+			YEAR(o.create_time) as year,
+			WEEK(o.create_time) as weekNumber,
+			COUNT(DISTINCT o.orderid) as orderCount,
+			IFNULL(SUM(o.total_amount), 0) as totalSales,
+			IFNULL(SUM(od.quantity), 0) as totalQuantity
+		FROM orders o
+		LEFT JOIN order_detail od ON o.orderid = od.orderid
+		WHERE o.status != 'cancelled'
+		<if test="startDate != null">
+			AND o.create_time &gt;= #{startDate}
+		</if>
+		<if test="endDate != null">
+			AND o.create_time &lt;= #{endDate}
+		</if>
+		GROUP BY YEAR(o.create_time), WEEK(o.create_time)
+		ORDER BY year DESC, weekNumber DESC
+	</select>
+
+	<!-- 月销售统计 -->
+	<select id="selectMonthlySales" parameterType="java.util.HashMap" resultType="cn.leizhang.domain.SalesStatistics">
+		SELECT
+			CONCAT(YEAR(o.create_time), '年', MONTH(o.create_time), '月') as periodLabel,
+			YEAR(o.create_time) as year,
+			MONTH(o.create_time) as month,
+			COUNT(DISTINCT o.orderid) as orderCount,
+			IFNULL(SUM(o.total_amount), 0) as totalSales,
+			IFNULL(SUM(od.quantity), 0) as totalQuantity
+		FROM orders o
+		LEFT JOIN order_detail od ON o.orderid = od.orderid
+		WHERE o.status != 'cancelled'
+		<if test="startDate != null">
+			AND o.create_time &gt;= #{startDate}
+		</if>
+		<if test="endDate != null">
+			AND o.create_time &lt;= #{endDate}
+		</if>
+		GROUP BY YEAR(o.create_time), MONTH(o.create_time)
+		ORDER BY year DESC, month DESC
+	</select>
+
+</mapper>
